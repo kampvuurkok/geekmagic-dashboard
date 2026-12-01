@@ -199,8 +199,12 @@ def fetch_unraid_updates(cfg: dict) -> dict:
     try:
         with open(cfg["compose_status"]) as f:
             data = json.load(f)
-        for project, p in data.items():
-            for c in p.get("containers", []):
+        # Nieuwe vorm: {"version": 1, "stacks": {...}}; oude vorm: {project: {...}} direct
+        stacks = data.get("stacks") if isinstance(data.get("stacks"), dict) else data
+        for project, p in stacks.items():
+            if not isinstance(p, dict):
+                continue
+            for c in p.get("containers") or []:
                 compose_namen.add(c.get("name"))
                 if c.get("hasUpdate") and not c.get("isPinned"):
                     res["compose"].append(f"{project}/{c.get('name')}")
