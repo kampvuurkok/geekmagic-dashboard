@@ -8,7 +8,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-STATUS = {"bronnen": {}, "updates": None, "wordpress": None, "aws": None, "dmarc": None, "gestart": None}
+STATUS = {"bronnen": {}, "updates": None, "wordpress": None, "aws": None, "dmarc": None, "whatsapp": None, "gestart": None}
 _lock = threading.Lock()
 
 
@@ -106,6 +106,16 @@ def _pagina():
                  + f"<h3>Afzenders die DMARC niet halen</h3>" + (f"<ul>{bronnen_fout}</ul>" if bronnen_fout else '<p class="ok">geen</p>')
                  + f"<h3>SMTP TLS</h3>" + (f"<ul>{tls}</ul>" if tls else "<p>nog geen gegevens</p>"))
 
+    wa = s.get("whatsapp")
+    if wa is None:
+        whatsapp = ""
+    else:
+        whatsapp = ("<h2>WhatsApp naar Todoist</h2>"
+                    f"<p>laatste ronde: {_e(wa.get('last_run') or '–')}"
+                    + (f" · verwerkt t/m regel {_e(wa['processed'])}" if wa.get("processed") is not None else "")
+                    + "</p>"
+                    f"<h3>Problemen</h3>{_lijst([p[0] for p in wa.get('problems') or []], 'geen problemen')}")
+
     return f"""<!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta http-equiv="refresh" content="60">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -126,6 +136,7 @@ th{{color:#a89a8c;font-weight:normal}} .fout{{color:#e5533d}} .oud td{{color:#e5
 {wordpress}
 {amazon}
 {dmarc}
+{whatsapp}
 </body></html>"""
 
 

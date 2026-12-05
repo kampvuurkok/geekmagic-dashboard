@@ -11,6 +11,7 @@ Dashboard voor een **GeekMagic SmallTV-PRO** (standaardfirmware). Een kleine con
 - **Website** – bezoekers en weergaven van vandaag, en wie er nu online is (Umami)
 - **Amazon** – alleen als er iets mis is: SES-verzending uit of account onder toezicht, domein/DKIM/MAIL FROM-domein niet in orde (bv. `nieuwsbrief: MX ontbreekt`), en open meldingen van AWS Health
 - **DMARC** – alleen als er iets mis is: mail namens je eigen domeinen die DMARC niet haalt (per afzender), mislukte TLS-verbindingen naar je mailservers, of al dagen geen nieuwe rapporten. Bron: de database van [parsedmarc](https://github.com/domainaware/parsedmarc)
+- **WhatsApp** – alleen als er iets mis is: het script dat WhatsApp-berichten naar Todoist zet staat stil of meldt een fout (bv. Home Assistant onbereikbaar)
 - **Updatetegels** – alleen als er iets klaarstaat: één tegel **Unraid** en één tegel per **WordPress-site** (met de sitenaam als titel), met per regel wat er bijgewerkt moet worden. Bronnen: dockers (Unraid API), compose-containers (Compose Manager; vastgepinde tellen niet mee), plugins, Unraid zelf en WordPress-sites (kern, plugins, thema's via SSH + WP-CLI)
 
 Op elke pagina:
@@ -131,3 +132,13 @@ Zet het wachtwoord in `DMARC_DB_PASSWORD`. Wat als probleem telt:
 - **`geen rapporten sinds …`** – parsedmarc heeft al `DMARC_STALE_DAYS` dagen niets nieuws verwerkt.
 
 Details per domein en afzender staan op de statuspagina.
+
+## WhatsApp-wachter
+
+Zet `whatsapp` in `PAGES`. De tegel verschijnt alleen als er iets mis is. Het script `ha-whatsapp` (User Scripts op Unraid) schrijft na elke ronde `ha-whatsapp.json` in de datamap, met het tijdstip van de ronde en een eventuele foutmelding. Wat als probleem telt:
+
+- **`script staat stil sinds …`** (rood) – er is al `WHATSAPP_STALE_MINUTES` minuten geen ronde geweest: het schema staat uit of Unraid voert het script niet meer uit.
+- **een foutmelding van het script** (rood) – bv. de share van Home Assistant is niet bereikbaar, of Anthropic of Todoist weigert een aanvraag. De melding verdwijnt bij de eerstvolgende ronde die wel lukt.
+- **`nog geen status van het script`** – het bestand bestaat nog niet.
+
+Niet zichtbaar: als WhatsApp zelf geen berichten meer doorgeeft aan Home Assistant. Het script draait dan gewoon door zonder nieuwe regels.

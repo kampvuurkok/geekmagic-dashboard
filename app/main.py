@@ -14,6 +14,7 @@ import dmarc
 import render
 import sources
 import status
+import whatsapp
 from device import SmallTV
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -125,6 +126,12 @@ CFG = {
         "ignore": [x.strip() for x in env("DMARC_IGNORE", "").split(",") if x.strip()],
         "every": env("DMARC_MINUTES", 30, int) * 60,
     },
+    "whatsapp": {
+        # statusbestand van het ha-whatsapp-script (WhatsApp-berichten naar Todoist)
+        "file": env("WHATSAPP_STATUS_FILE", "/data/ha-whatsapp.json"),
+        "stale": env("WHATSAPP_STALE_MINUTES", 15, int) * 60,  # melden als het script zo lang niet draaide
+        "every": env("WHATSAPP_SECONDS", 60, int),
+    },
 }
 
 def kort(regel: str) -> str:
@@ -233,6 +240,7 @@ def main():
                           CFG["wordpress"]["every"]),
         "aws": Bron("aws", lambda: aws.fetch_aws(CFG["aws"]), CFG["aws"]["every"]),
         "dmarc": Bron("dmarc", lambda: dmarc.fetch_dmarc(CFG["dmarc"]), CFG["dmarc"]["every"]),
+        "whatsapp": Bron("whatsapp", lambda: whatsapp.fetch_whatsapp(CFG["whatsapp"]), CFG["whatsapp"]["every"]),
     }
 
     go = CFG["google"]
@@ -276,6 +284,8 @@ def main():
         if "dmarc" in CFG["pages"]:
             log.warning("DMARC_DB_PASSWORD niet ingesteld: DMARC-tegel uit")
         del bronnen["dmarc"]
+    if "whatsapp" not in CFG["pages"]:
+        del bronnen["whatsapp"]
     if not actief:
         raise SystemExit("PAGES bevat geen bekende pagina's")
     log.info("start; pagina's: %s; scherm: %s", actief, "DRY_RUN" if tv is None else CFG["device"])
@@ -301,6 +311,7 @@ def main():
         status.zet("wordpress", bronnen["wordpress"].waarde if "wordpress" in bronnen else None)
         status.zet("aws", bronnen["aws"].waarde if "aws" in bronnen else None)
         status.zet("dmarc", bronnen["dmarc"].waarde if "dmarc" in bronnen else None)
+        status.zet("whatsapp", bronnen["whatsapp"].waarde if "whatsapp" in bronnen else None)
         regen = bronnen["regen"].waarde if "regen" in bronnen else None
         upd = bronnen["updates"].waarde if updates_aan else None
         wp = bronnen["wordpress"].waarde if "wordpress" in bronnen else None
@@ -323,6 +334,10 @@ def main():
         if dm and dm["total"]:
             algemeen["updates"] = True
             algemeen["updates_urgent"] = algemeen["updates_urgent"] or dm["urgent"]
+        wa = bronnen["whatsapp"].waarde if "whatsapp" in bronnen else None
+        if wa and wa["total"]:
+            algemeen["updates"] = True
+            algemeen["updates_urgent"] = algemeen["updates_urgent"] or wa["urgent"]
 
         beelden = {}
         if "weer" in actief:
@@ -411,6 +426,14 @@ def main():
             beelden["upd:dmarc"] = render.pagina_lijst("DMARC", regels, {**algemeen, **bronnen["dmarc"].status()},
                                                        onderkop=f"{n} probleem" + ("en" if n != 1 else ""))
             tegels.insert(0, "upd:dmarc")
+        # WhatsApp-tegel: alleen als het script stilstaat of een fout meldt
+        if wa and wa["total"]:
+            regels = [(t, render.ROOD if e else render.ORANJE) for t, e in wa["problems"]]
+            n = wa["total"]
+            beelden["upd:whatsapp"] = render.pagina_lijst("WhatsApp", regels,
+                                                          {**algemeen, **bronnen["whatsapp"].status()},
+                                                          onderkop=f"{n} probleem" + ("en" if n != 1 else ""))
+            tegels.insert(0, "upd:whatsapp")
         rotatie = actief + tegels
         if not rotatie:
             rotatie = list(beelden) or ["weer"]
